@@ -1,0 +1,72 @@
+name: "设备兼容问题 / Device compatibility"
+about: 闪光灯、画质、变焦在某台安卓机上不工作？附诊断报告即可定位
+title: "[Device] "
+labels: ["device-compat"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢帮忙补齐机型实测数据！
+
+        请先打开应用「设备」页，点「复制诊断」或「导出 JSON」，把内容贴到下面的诊断报告框里。
+        报告中的 deviceId 已做哈希脱敏，不含任何画面、位置或台账内容（详见 PRIVACY.md）。
+        没有诊断报告的机型结论不会被写进兼容矩阵。
+
+  - type: input
+    id: model
+    attributes:
+      label: 机型 / 系统版本
+      placeholder: "例：Xiaomi 14 / Android 14 / HyperOS 1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器 / WebView
+      placeholder: "例：Chrome 130、微信内置浏览器、系统自带浏览器"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: feature
+    attributes:
+      label: 出问题的功能
+      options:
+        - 闪光灯 / 补光
+        - 画质档 / 分辨率协商
+        - 变焦 / 曝光补偿
+        - 多摄切换 / 前后置
+        - 高分辨率成片 (ImageCapture)
+        - 摄像头无法开启
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: 期望与实际表现
+      description: 点了什么、页面上显示什么状态标签、有没有报错提示
+      placeholder: "例：切到 4K 后画面卡住；设备页显示请求 3840x2160、实际 1920x1080，补光标签为「不支持」"
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断报告
+      description: 设备页 →「复制诊断」或「导出 JSON」，完整粘贴
+      render: text
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我已附上完整诊断报告
+          required: true
+        - label: 如有浏览器控制台报错，我已一并贴出
+          required: false

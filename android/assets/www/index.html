@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8">
+<meta name="description" content="FrameLab 取景台：专注实时取景、场景智能引导与人工指定目标圈、前后置自拍构图、机位复刻与拍摄台账">
+<title>FrameLab · 取景台</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="FrameLab">
+<link rel="stylesheet" href="style.css">
+<!-- 首屏就决定取景模式，避免完整面板闪一下再收起；偏好只在用户主动切换后写入 -->
+<script>
+  try {
+    document.documentElement.classList.add(
+      localStorage.getItem('framelab.ui.v1') === 'full' ? 'ui-full' : 'ui-focus');
+  } catch (e) { document.documentElement.classList.add('ui-focus'); }
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div>
+      <h1>FrameLab <em data-i18n="meta.titleSuffix"></em></h1>
+      <p data-i18n="meta.brandSub"></p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <label class="lang-picker">
+      <span data-i18n="lang.label"></span>
+      <select id="langSel" aria-label="Language">
+        <option value="zh-CN" data-i18n="lang.zhCN"></option>
+        <option value="zh-TW" data-i18n="lang.zhTW"></option>
+        <option value="en" data-i18n="lang.en"></option>
+      </select>
+    </label>
+    <button class="chip chip-btn" id="btnInstall" data-i18n="install.btn"></button>
+    <button class="chip chip-btn" id="btnFocus" data-i18n="focus.enter"></button>
+    <button class="chip chip-help" id="btnHelp" data-i18n-title="help.open" aria-label="Help">?</button>
+    <span class="chip chip-soft" id="engineChip" data-i18n="chip.engine" data-i18n-title="chip.engineTip"></span>
+    <span class="chip" id="camChip" data-i18n="chip.demo"></span>
+  </div>
+</header>
+
+<div class="welcome" id="welcome" hidden>
+  <div class="welcome-text">
+    <b data-i18n="help.firstTitle"></b>
+    <p data-i18n-html="help.firstBody"></p>
+  </div>
+  <div class="row">
+    <button class="btn btn-accent btn-small" id="btnWelcomeHelp" data-i18n="help.firstBtn"></button>
+    <button class="btn btn-small" id="btnWelcomeLater" data-i18n="help.firstLater"></button>
+  </div>
+</div>
+
+<div class="camera-notice" id="cameraNotice" hidden>
+  <span id="cameraNoticeText" data-i18n="camera.lost"></span>
+  <button class="btn btn-small btn-accent" id="btnCameraReconnect" data-i18n="camera.reconnect"></button>
+</div>
+
+<!-- ============ 专注取景：默认只有取景框 + 目标圈 + 快门 ============ -->
+<div class="focus-ui" id="focusUI">
+  <button class="focus-tools" id="btnTools" data-i18n="focus.tools"></button>
+  <button class="focus-mode" id="btnSmartMode" data-i18n="guide.smartMode" aria-pressed="false"></button>
+  <div class="focus-status" id="focusStatus"></div>
+  <button class="focus-flip" id="btnFocusFlip" data-i18n-title="bar.flipFront" aria-label="Flip camera">⇄</button>
+  <div class="focus-reason" id="focusReason"></div>
+  <div class="focus-hint" id="focusHint" data-i18n="focus.hint"></div>
+  <button class="shutter shutter-focus" id="btnShutterFocus" data-i18n-title="bar.shutter"><span></span></button>
+</div>
+<div class="drawer-scrim" id="drawerScrim"></div>
+
+<main class="layout">
+  <!-- ============ 取景区 ============ -->
+  <section class="stage">
+    <div class="viewport" id="viewport">
+      <canvas id="frame"></canvas>
+      <img id="refImg" data-i18n-alt="compose.replica" hidden>
+      <canvas id="overlay"></canvas>
+
+      <div class="hud hud-tl">
+        <div class="hud-label" data-i18n="hud.score"></div>
+        <div class="hud-score"><b id="scoreVal">--</b><small>/100</small></div>
+        <div class="mini-bars" id="scoreBars"></div>
+      </div>
+
+      <div class="hud hud-tr">
+        <div class="hud-label" data-i18n="hud.align"></div>
+        <div class="hud-score"><b id="alignVal">--</b><small>%</small></div>
+        <div class="hud-sub" id="alignHint" data-i18n="hud.alignOff"></div>
+      </div>
+
+      <div class="hud hud-bl" id="levelHud">
+        <div class="hud-label" data-i18n="hud.level"></div>
+        <div class="level-line"><i id="levelNeedle"></i></div>
+        <div class="hud-sub"><b id="levelVal">0.0°</b> <span id="levelState" data-i18n="hud.levelPending"></span></div>
+      </div>
+
+      <div class="hud hud-br" id="phaseHud">
+        <div class="hud-label" data-i18n="hud.phase"></div>
+        <div class="hud-sub strong" id="phaseText" data-i18n="hud.phasePending"></div>
+      </div>
+
+      <div class="guide-toast" id="guideToast" data-i18n="guide.initial"></div>
+      <div class="scan-sweep" id="scanSweep" hidden></div>
+    </div>
+
+    <div class="stage-bar">
+      <div class="bar-group">
+        <button class="btn btn-primary" id="btnCam" data-i18n="bar.camera"></button>
+        <button class="btn" id="btnDemo" data-i18n="bar.demo"></button>
+        <label class="btn btn-file"><span data-i18n="bar.sample"></span><input type="file" id="fileSample" accept="image/*" hidden></label>
+        <button class="btn btn-icon" id="btnShuffle" data-i18n-title="bar.shuffle">↻</button>
+        <button class="btn btn-icon" id="btnFlip" data-i18n-title="bar.flip" disabled>⇄</button>
+        <button class="btn btn-icon" id="btnTorchQuick" data-i18n-title="bar.torch" disabled>⚡</button>
+      </div>
+      <div class="bar-group">
+        <label class="inline-label"><span data-i18n="bar.filter"></span>
+          <select id="selFilter">
+            <option value="none" data-i18n="filters.none"></option>
+            <option value="fuji" data-i18n="filters.fuji"></option>
+            <option value="kodak" data-i18n="filters.kodak"></option>
+            <option value="polar" data-i18n="filters.polar"></option>
+            <option value="mono" data-i18n="filters.mono"></option>
+            <option value="cool" data-i18n="filters.cool"></option>
+          </select>
+        </label>
+        <button class="btn btn-accent" id="btnScan" data-i18n="bar.scan"></button>
+        <button class="shutter" id="btnShutter" data-i18n-title="bar.shutter"><span></span></button>
+      </div>
+    </div>
+
+    <div class="lastshot" id="lastShot" hidden>
+      <img id="lastShotImg" data-i18n-alt="shot.recent">
+      <div class="lastshot-meta">
+        <b data-i18n="shot.recent"></b>
+        <span id="lastShotInfo">—</span>
+        <span class="save-state" id="lastShotSave"></span>
+      </div>
+      <button class="btn btn-small" id="btnSaveLog" data-i18n="shot.save"></button>
+    </div>
+  </section>
+
+  <!-- ============ 控制面板 ============ -->
+  <aside class="panel">
+    <!-- 下拉调整：在专注取景里才显示，六个功能页与快捷工具一条不少 -->
+    <div class="drawer-head" id="drawerHead">
+      <span class="drawer-grip" aria-hidden="true"></span>
+      <b data-i18n="focus.drawerTitle"></b>
+      <button class="drawer-close" id="btnDrawerClose" data-i18n="focus.close"></button>
+    </div>
+    <div class="drawer-quick" id="drawerQuick">
+      <button class="btn btn-small" id="btnQuickCam" data-i18n="bar.camera"></button>
+      <button class="btn btn-small btn-icon" id="btnQuickFlip" data-i18n-title="bar.flip">⇄</button>
+      <button class="btn btn-small btn-icon" id="btnQuickTorch" data-i18n-title="bar.torch">⚡</button>
+      <button class="btn btn-small" id="btnQuickScan" data-i18n="bar.scan"></button>
+      <button class="btn btn-small" id="btnPickSubject" data-i18n="guide.pickSubject"></button>
+      <button class="btn btn-small" id="btnQuickLog" data-i18n="shot.save"></button>
+      <label class="lang-picker drawer-lang">
+        <select id="langSelDrawer" aria-label="Language">
+          <option value="zh-CN" data-i18n="lang.zhCN"></option>
+          <option value="zh-TW" data-i18n="lang.zhTW"></option>
+          <option value="en" data-i18n="lang.en"></option>
+        </select>
+      </label>
+      <button class="btn btn-small" id="btnInstallDrawer" data-i18n="install.btn"></button>
+      <button class="btn btn-small btn-icon" id="btnHelpDrawer" data-i18n-title="help.open">?</button>
+      <button class="btn btn-small btn-accent" id="btnFull" data-i18n="focus.full"></button>
+    </div>
+    <div class="drawer-scenes" id="guideSceneBar" aria-label="Guide scenes"></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="compose" class="active" data-i18n="tabs.compose"></button>
+      <button data-tab="params" data-i18n="tabs.params"></button>
+      <button data-tab="light" data-i18n="tabs.light"></button>
+      <button data-tab="device" data-i18n="tabs.device"></button>
+      <button data-tab="log" data-i18n="tabs.log"></button>
+      <button data-tab="help" data-i18n="tabs.help"></button>
+    </nav>
+
+    <!-- 构图 -->
+    <div class="tab-panel active" data-panel="compose">
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="compose.figure"></h3><span class="tag" data-i18n="tag.figure"></span></div>
+        <p class="hint" data-i18n="compose.figureHint"></p>
+        <label class="switch-row"><input type="checkbox" id="chkFigure" checked><span data-i18n="compose.figureShow"></span></label>
+        <label class="switch-row"><input type="checkbox" id="chkFigureSnap" checked><span data-i18n="compose.figureSnap"></span></label>
+        <label class="slider-row"><span data-i18n="compose.figureHeight"></span> <b id="figureHeightVal">42%</b>
+          <input type="range" id="figureHeight" min="22" max="72" value="42">
+        </label>
+        <button class="btn btn-small" id="btnFigureReset" data-i18n="compose.figureReset"></button>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="compose.laws"></h3><span class="tag" data-i18n="tag.overlay"></span></div>
+        <div class="seg" id="compModes">
+          <button data-mode="thirds" class="active" data-i18n="compose.modes.thirds"></button>
+          <button data-mode="golden" data-i18n="compose.modes.golden"></button>
+          <button data-mode="center" data-i18n="compose.modes.center"></button>
+          <button data-mode="diagonal" data-i18n="compose.modes.diagonal"></button>
+          <button data-mode="spiral" data-i18n="compose.modes.spiral"></button>
+          <button data-mode="off" data-i18n="compose.modes.off"></button>
+        </div>
+        <label class="switch-row"><input type="checkbox" id="chkGrid" checked><span data-i18n="compose.grid"></span></label>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="compose.replica"></h3><span class="tag" data-i18n="tag.replica"></span></div>
+        <p class="hint" data-i18n="compose.replicaHint"></p>
+        <div class="row">
+          <label class="btn btn-file btn-wide"><span data-i18n="compose.replicaUpload"></span><input type="file" id="fileRef" accept="image/*" hidden></label>
+          <button class="btn btn-small" id="btnClearRef" data-i18n="compose.replicaClear" disabled></button>
+        </div>
+        <label class="slider-row"><span data-i18n="compose.replicaOpacity"></span> <b id="opacityVal">40%</b>
+          <input type="range" id="opacity" min="0" max="90" value="40">
+        </label>
+        <div class="metric">
+          <span data-i18n="compose.replicaAlign"></span><b id="alignBarVal" data-i18n="compose.replicaOff"></b>
+          <div class="track"><i id="alignBar"></i></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="compose.smart"></h3><span class="tag" data-i18n="tag.local"></span></div>
+        <p class="hint" data-i18n="compose.smartHint"></p>
+        <div class="row">
+          <button class="btn btn-accent btn-wide" id="btnScan2" data-i18n="compose.smartScan"></button>
+          <button class="btn btn-small" id="btnPickSubject2" data-i18n="guide.pickSubject"></button>
+          <label class="switch-row inline"><input type="checkbox" id="chkGuide" checked><span data-i18n="compose.smartGuide"></span></label>
+        </div>
+        <label class="switch-row"><input type="checkbox" id="chkGuideText" checked><span data-i18n="compose.guideText"></span></label>
+        <label class="slider-row"><span data-i18n="compose.smartStrength"></span> <b id="strengthVal" data-i18n="compose.strength1"></b>
+          <input type="range" id="guideStrength" min="0" max="2" step="1" value="1">
+        </label>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="compose.level"></h3><span class="tag" id="levelSource" data-i18n="tag.gyroDemo"></span></div>
+        <p class="hint" data-i18n="compose.levelHint"></p>
+        <label class="slider-row"><span data-i18n="compose.levelTilt"></span> <b id="manualLevelVal">0.0°</b>
+          <input type="range" id="levelSlider" min="-150" max="150" value="0">
+        </label>
+        <button class="btn btn-small" id="btnLevelCalibrate" data-i18n="compose.levelEnable" hidden></button>
+      </div>
+    </div>
+
+    <!-- 参数 -->
+    <div class="tab-panel" data-panel="params">
+      <div class="notice">
+        <b data-i18n="params.noticeTitle"></b>
+        <p data-i18n-html="params.noticeBody"></p>
+      </div>
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="params.scene"></h3></div>
+        <div class="seg" id="sceneModes">
+          <button data-scene="portrait" class="active" data-i18n="scenes.portrait.name"></button>
+          <button data-scene="landscape" data-i18n="scenes.landscape.name"></button>
+          <button data-scene="food" data-i18n="scenes.food.name"></button>
+          <button data-scene="night" data-i18n="scenes.night.name"></button>
+        </div>
+      </div>
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="params.table"></h3><span class="tag" data-i18n="tag.equiv"></span></div>
+        <div id="paramTable" class="param-table"></div>
+      </div>
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="params.why"></h3></div>
+        <div id="paramWhy" class="why"></div>
+      </div>
+    </div>
+
+    <!-- 光线 -->
+    <div class="tab-panel" data-panel="light">
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="light.location"></h3><span class="tag" data-i18n="tag.astro"></span></div>
+        <div class="row">
+          <select id="citySel">
+            <option value="39.9042,116.4074" data-i18n="light.cities.beijing"></option>
+            <option value="31.2304,121.4737" data-i18n="light.cities.shanghai"></option>
+            <option value="23.1291,113.2644" data-i18n="light.cities.guangzhou"></option>
+            <option value="22.5431,114.0579" data-i18n="light.cities.shenzhen"></option>
+            <option value="36.6512,117.1201" data-i18n="light.cities.jinan"></option>
+            <option value="30.2741,120.1551" data-i18n="light.cities.hangzhou"></option>
+            <option value="30.5728,104.0668" data-i18n="light.cities.chengdu"></option>
+          </select>
+          <button class="btn btn-small" id="btnLocate" data-i18n="light.locate"></button>
+        </div>
+        <div class="row row-tight">
+          <label class="inline-label"><span data-i18n="light.lat"></span><input type="number" id="lat" step="0.0001" value="39.9042"></label>
+          <label class="inline-label"><span data-i18n="light.lon"></span><input type="number" id="lon" step="0.0001" value="116.4074"></label>
+        </div>
+        <p class="hint" data-i18n="light.hint"></p>
+      </div>
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="light.today"></h3><span class="tag" id="todayLabel"></span></div>
+        <div class="light-now" id="lightNow"></div>
+        <div class="timeline" id="lightTimeline"></div>
+        <div class="legend">
+          <span><i class="dot dot-blue"></i><span data-i18n="light.legendBlue"></span></span>
+          <span><i class="dot dot-gold"></i><span data-i18n="light.legendGold"></span></span>
+          <span><i class="dot dot-day"></i><span data-i18n="light.legendDay"></span></span>
+        </div>
+      </div>
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="light.advice"></h3></div>
+        <div id="lightAdvice" class="why"></div>
+      </div>
+    </div>
+
+    <!-- 设备 / 画质 / 诊断 -->
+    <div class="tab-panel" data-panel="device">
+      <div class="notice">
+        <b data-i18n="device.noticeTitle"></b>
+        <p data-i18n-html="device.noticeBody"></p>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="device.camera"></h3><span class="tag" data-i18n="tag.probe"></span></div>
+        <label class="inline-label wide"><span data-i18n="device.cameraPick"></span>
+          <select id="deviceSel"><option value="" data-i18n="device.cameraAuto"></option></select>
+        </label>
+        <p class="hint" data-i18n="device.cameraHint"></p>
+        <div class="block-head sub"><h3 data-i18n="device.quality"></h3></div>
+        <div class="seg seg-wrap" id="qualityModes">
+          <button data-quality="auto" class="active" data-i18n="device.presets.auto"></button>
+          <button data-quality="uhd" data-i18n="device.presets.uhd"></button>
+          <button data-quality="fhd" data-i18n="device.presets.fhd"></button>
+          <button data-quality="hd" data-i18n="device.presets.hd"></button>
+          <button data-quality="smooth" data-i18n="device.presets.smooth"></button>
+          <button data-quality="lite" data-i18n="device.presets.lite"></button>
+        </div>
+        <p class="hint" data-i18n="device.qualityHint"></p>
+        <div class="kv" id="negotiated"></div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="device.output"></h3></div>
+        <div class="seg" id="jpegModes">
+          <button data-jpeg="0.75" data-i18n="device.jpeg.std"></button>
+          <button data-jpeg="0.92" class="active" data-i18n="device.jpeg.high"></button>
+          <button data-jpeg="1" data-i18n="device.jpeg.max"></button>
+        </div>
+        <label class="switch-row"><input type="checkbox" id="chkHiRes" checked><span data-i18n="device.hiRes"></span></label>
+        <p class="hint" data-i18n="device.outputHint"></p>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="device.torch"></h3><span class="tag" id="torchTag" data-i18n="device.statusNo"></span></div>
+        <div class="seg" id="torchModes">
+          <button data-torch="off" class="active" data-i18n="device.torchOff"></button>
+          <button data-torch="on" data-i18n="device.torchOn"></button>
+          <button data-torch="shutter" data-i18n="device.torchShutter"></button>
+        </div>
+        <p class="hint" id="torchNote" data-i18n="device.torchHint"></p>
+        <div class="block-head sub"><h3 data-i18n="device.lens"></h3></div>
+        <label class="slider-row" id="zoomRow" hidden><span data-i18n="device.zoom"></span> <b id="zoomVal">1.0×</b>
+          <input type="range" id="zoomRange" min="1" max="2" step="0.1" value="1">
+        </label>
+        <label class="slider-row" id="evRow" hidden><span data-i18n="device.ev"></span> <b id="evVal">0</b>
+          <input type="range" id="evRange" min="-2" max="2" step="0.5" value="0">
+        </label>
+        <p class="hint" id="lensNo" data-i18n="device.lensNo"></p>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="device.caps"></h3><span class="tag" data-i18n="tag.matrix"></span></div>
+        <div class="cap-grid" id="capGrid"></div>
+        <p class="hint" data-i18n="device.capsHint"></p>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="device.diag"></h3><span class="tag" data-i18n="tag.privacy"></span></div>
+        <div class="kv" id="deviceSummary"></div>
+        <div class="row">
+          <button class="btn btn-small" id="btnDiagCopy" data-i18n="device.diagCopy"></button>
+          <button class="btn btn-small" id="btnDiagDownload" data-i18n="device.diagDownload"></button>
+          <button class="btn btn-small" id="btnDiagRefresh" data-i18n="device.diagRefresh"></button>
+        </div>
+        <details class="quirks" id="quirkBox">
+          <summary data-i18n="device.quirks"></summary>
+          <div id="quirkList"></div>
+        </details>
+        <p class="hint" data-i18n="device.diagHint"></p>
+      </div>
+    </div>
+
+    <!-- 日志 -->
+    <div class="tab-panel" data-panel="log">
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="log.title"></h3><span class="tag" data-i18n="tag.localStore"></span></div>
+        <div class="stats" id="logStats"></div>
+        <div class="row">
+          <button class="btn btn-small" id="btnExport" data-i18n="log.export"></button>
+          <button class="btn btn-small btn-danger" id="btnClear" data-i18n="log.clear"></button>
+        </div>
+      </div>
+      <div class="block block-grow">
+        <div class="block-head"><h3 data-i18n="log.records"></h3><span class="tag" id="logCount"></span></div>
+        <div class="log-list" id="logList"></div>
+      </div>
+    </div>
+
+    <!-- 操作说明 -->
+    <div class="tab-panel" data-panel="help">
+      <div class="notice">
+        <b data-i18n="help.introTitle"></b>
+        <p data-i18n-html="help.introBody"></p>
+      </div>
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="help.stepsTitle"></h3><span class="tag" data-i18n="tag.howto"></span></div>
+        <div class="help-steps" id="helpSteps"></div>
+      </div>
+      <div class="block">
+        <div class="block-head"><h3 data-i18n="help.faqTitle"></h3></div>
+        <div class="help-faq" id="helpFaq"></div>
+      </div>
+      <div class="block" id="helpInstallBlock">
+        <div class="block-head"><h3 data-i18n="help.installTitle"></h3></div>
+        <p class="hint" data-i18n-html="help.installBody"></p>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer class="foot">
+  <span data-i18n="foot.left"></span>
+  <span data-i18n="foot.right"></span>
+</footer>
+
+<div class="install-tip" id="installTip" hidden>
+  <button class="install-close" id="btnInstallClose" aria-label="Close">×</button>
+  <b data-i18n="install.title"></b>
+  <p data-i18n="install.tip"></p>
+</div>
+
+<!-- 视频源保持离屏渲染（display:none 会让部分安卓 WebView / PWA 恢复时停止解码） -->
+<video id="video" playsinline muted autoplay></video>
+<div class="toast" id="toast"></div>
+
+<script src="i18n.js"></script>
+<script src="device.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

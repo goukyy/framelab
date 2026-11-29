@@ -1,0 +1,77 @@
+name: Build Android APK
+
+# 手动触发即可在 Artifacts 里拿到 APK；推 v* 标签时额外附到 Release。
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache official Android build-tools
+        uses: actions/cache@v4
+        with:
+          path: .android-sdk
+          key: framelab-sdk-bt35.0.1-platform35-${{ runner.os }}
+
+      # 可选：配置这两个 Secret 后 CI 产物与本地 ZIP 里的 APK 使用同一签名，
+      # 可以直接覆盖升级。未配置时脚本会生成临时密钥，仅适合重新分发安装包。
+      - name: Restore signing key (optional)
+        env:
+          FRAMELAB_KEYSTORE_B64: ${{ secrets.FRAMELAB_KEYSTORE_B64 }}
+          FRAMELAB_KEYSTORE_PASS: ${{ secrets.FRAMELAB_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$FRAMELAB_KEYSTORE_B64" ]; then
+            mkdir -p android/keystore
+            printf '%s' "$FRAMELAB_KEYSTORE_B64" | base64 -d > android/keystore/framelab.jks
+            echo "FRAMELAB_KEY_PASS=$FRAMELAB_KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "Signing key restored from Secrets."
+          else
+            echo "No signing key secret; a temporary key will be generated."
+          fi
+
+      - name: Build and sign APK
+        run: python3 android/build-apk.py --sdk .android-sdk
+
+      - name: Verify APK contents
+        run: |
+          python3 - <<'PY'
+          import zipfile, glob
+          p = glob.glob('FrameLab-v*.apk')[0]
+          z = zipfile.ZipFile(p)
+          names = z.namelist()
+          assert 'AndroidManifest.xml' in names
+          assert 'classes.dex' in names
+          assert 'resources.arsc' in names
+          assert len([n for n in names if n.startswith('assets/www/')]) == 12
+          assert z.testzip() is None
+          print('APK structure OK:', p, len(names), 'entries')
+          PY
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FrameLab-android-apk
+          path: FrameLab-v*.apk
+          if-no-files-found: error
+
+      - name: Attach APK to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: FrameLab-v*.apk
+          generate_release_notes: true

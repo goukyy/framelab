@@ -1,0 +1,46 @@
+# 忽略规则
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
+
+# 本项目零依赖、零构建，以下防止误提交
+node_modules/
+dist/
+build/
+coverage/
+*.log
+__pycache__/
+*.pyc
+
+# WorkBuddy 本地工作区元数据（含本机路径与工作日志，不属于开源内容）
+.workbuddy/
+*.genie
+
+# 本地试验 / 用户内容 / 发布包
+*.local.html
+*.local.js
+scratch/
+FrameLab-*.zip
+FrameLab-*.apk
+FrameLab_*.jpg
+FrameLab_log_*.json
+*diagnostic*.json
+_verify_*.py
+_verify_*.json
+_smoke.py
+_online.py
+
+# 安卓构建中间产物、SDK 缓存
+android/build/
+.android-sdk/
+
+# 签名私钥：只随交付 ZIP 私下分发，绝不提交到公开仓库
+android/keystore/
+
+# 本地归档快照（INDEX / SHA256SUMS / 各版本交付包副本，不属于开源内容）
+archive/
