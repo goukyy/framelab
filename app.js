@@ -1527,7 +1527,7 @@ function bind() {
       refImgEl.style.opacity = S.opacity; $('#btnClearRef').disabled = false;
       toast('toast.refLoaded'); });
   };
-  $('#btnClearRef').onclick = () => { refImage = null; refImgEl.hidden = true; refImgEl.src = '';
+  $('#btnClearRef').onclick = () => { refImage = null; refImgEl.hidden = true; refImgEl.src = 'icon.svg';
     $('#btnClearRef').disabled = true; S.align = null; toast('toast.refCleared'); };
   $('#opacity').oninput = e => { S.opacity = e.target.value / 100; refImgEl.style.opacity = S.opacity;
     $('#opacityVal').textContent = e.target.value + '%'; };
