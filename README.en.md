@@ -53,8 +53,8 @@ Without camera access the app quietly falls back to a demo frame while guidance,
 
 ## Current release scope
 
+- **v0.8.1** — on top of v0.8's scene guides and selfie framing, restored the screen-reader heading hierarchy and gave both images a default resource, improved text contrast and small-text readability, removed coloured glows and one-sided accent bars.
 - **v0.8** — unified target-ring gestures (tap anywhere to place it), separate smart and manual modes, persistent recommendation reasons, seven scene guides, camera flip and selfie framing, expanded trilingual FAQ.
-- **v0.8 revision** — restored the screen-reader heading hierarchy and gave both images a default resource, improved text contrast and small-text readability, removed coloured glows and one-sided accent bars.
 - Earlier changes are listed in the [changelog](CHANGELOG.md).
 
 ## Privacy and limits

@@ -2,7 +2,7 @@
  * 测试期策略：外壳文件 network-first（改版即时生效、断网仍可回退缓存），
  * 其余静态资源 cache-first。摄像头 / 诊断数据一律不进缓存。
  * SPDX-License-Identifier: MIT */
-const CACHE = 'framelab-shell-v9';
+const CACHE = 'framelab-shell-v10';
 const SHELL = [
   './', './index.html', './style.css', './app.js', './device.js',
   './i18n.js', './manifest.webmanifest', './icon.svg',

@@ -2,7 +2,7 @@
 
 给没有 Chrome、也不想走 PWA 安装流程的安卓用户准备的安装包。它把网页资源整包打进 APK，用系统自带的 WebView 运行，不依赖 Chrome、不依赖联网。
 
-成品：`FrameLab-v0.8.apk`。
+成品：`FrameLab-v0.8.1.apk`。
 
 ## 直接安装
 

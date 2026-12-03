@@ -124,7 +124,7 @@ function probeEnvironment() {
   const md = navigator.mediaDevices;
   return {
     schema: 'framelab.device-report/1',
-    app: 'FrameLab v0.8',
+    app: 'FrameLab v0.8.1',
     at: new Date().toISOString(),
     lang: document.documentElement.lang || '',
     ua: navigator.userAgent || '',
