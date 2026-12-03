@@ -24,7 +24,7 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_URL = "https://framelab-viewfinder.app.workbuddy.host/?sharecode=YQZVQ7S6OD"
+DEFAULT_URL = "https://goukyy.github.io/framelab/"
 ICON = ROOT / "apple-touch-icon.png"
 NAMESPACE = uuid.UUID("6f0e8d3a-6d0b-4f18-9b6e-9b8f7a2c1d40")
 

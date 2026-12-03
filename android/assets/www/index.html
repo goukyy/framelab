@@ -79,11 +79,13 @@
 <div class="drawer-scrim" id="drawerScrim"></div>
 
 <main class="layout">
+  <!-- 屏幕阅读器需要的二级标题：h1 之后直接进入 h3 会断开文档大纲 -->
+  <h2 class="sr-only" data-i18n="meta.workspace"></h2>
   <!-- ============ 取景区 ============ -->
   <section class="stage">
     <div class="viewport" id="viewport">
       <canvas id="frame"></canvas>
-      <img id="refImg" data-i18n-alt="compose.replica" hidden>
+      <img id="refImg" src="icon.svg" data-i18n-alt="compose.replica" hidden>
       <canvas id="overlay"></canvas>
 
       <div class="hud hud-tl">
@@ -139,7 +141,7 @@
     </div>
 
     <div class="lastshot" id="lastShot" hidden>
-      <img id="lastShotImg" data-i18n-alt="shot.recent">
+      <img id="lastShotImg" src="icon.svg" data-i18n-alt="shot.recent">
       <div class="lastshot-meta">
         <b data-i18n="shot.recent"></b>
         <span id="lastShotInfo">—</span>

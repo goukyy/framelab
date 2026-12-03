@@ -38,8 +38,10 @@ MIN_SDK = "24"
 TARGET_SDK = "34"
 KEYSTORE = HERE / "keystore" / "framelab.jks"
 KEY_ALIAS = "framelab"
-# CI 可以通过环境变量换成自己的密钥口令；仓库里不提交私钥。
-KEY_PASS = os.environ.get("FRAMELAB_KEY_PASS", "framelab2026")
+# 签名口令由环境变量提供，不写入仓库。
+KEY_PASS = os.environ.get("FRAMELAB_KEY_PASS")
+if not KEY_PASS:
+    raise SystemExit("请先设置 FRAMELAB_KEY_PASS 环境变量后再构建。")
 
 WEB_FILES = [
     "index.html", "app.js", "device.js", "i18n.js", "style.css", "sw.js",

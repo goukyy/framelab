@@ -17,7 +17,7 @@ coverage/
 __pycache__/
 *.pyc
 
-# WorkBuddy 本地工作区元数据（含本机路径与工作日志，不属于开源内容）
+# 本地工作区元数据（不属于开源内容）
 .workbuddy/
 *.genie
 

@@ -1000,6 +1000,7 @@ const V07_EXT = {
 const V08_EXT = {
   'zh-CN': {
     foot: { right: 'FrameLab v0.8 · 测试版 · 开源就绪' },
+    meta: { workspace: '取景与调整工作区' },
     guide: {
       smartMode: '智能引导', manualMode: '人工指定', pickSubject: '指定主体',
       reasonPrefix: '{scene} · {comp}：{why}',
@@ -1049,6 +1050,7 @@ const V08_EXT = {
   },
   'zh-TW': {
     foot: { right: 'FrameLab v0.8 · 測試版 · 開源就緒' },
+    meta: { workspace: '取景與調整工作區' },
     guide: {
       smartMode: '智慧引導', manualMode: '人工指定', pickSubject: '指定主體',
       reasonPrefix: '{scene} · {comp}：{why}',
@@ -1098,6 +1100,7 @@ const V08_EXT = {
   },
   en: {
     foot: { right: 'FrameLab v0.8 · Test build · Open-source ready' },
+    meta: { workspace: 'Viewfinder and controls' },
     guide: {
       smartMode: 'Smart guide', manualMode: 'Manual aim', pickSubject: 'Pick subject',
       reasonPrefix: '{scene} · {comp}: {why}',
