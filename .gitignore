@@ -27,6 +27,8 @@ __pycache__/
 scratch/
 FrameLab-*.zip
 FrameLab-*.apk
+# 例外：v0.8.1 APK 是公开交付物，挂在 GitHub Pages 供直接下载
+!FrameLab-v0.8.1.apk
 FrameLab_*.jpg
 FrameLab_log_*.json
 *diagnostic*.json
